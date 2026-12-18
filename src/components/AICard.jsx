@@ -8,28 +8,18 @@ import {
 } from "@mui/material";
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
-import { useState } from "react";
 import WhatshotIcon from "@mui/icons-material/Whatshot";
 import LaunchIcon from "@mui/icons-material/Launch";
+import ToolIcon from "./ToolIcon";
 
 export default function AICard({ ai }) {
   const navigate = useNavigate();
-  const [imgError, setImgError] = useState(false);
 
   // 🔗 create SEO slug
   const slug = ai?.name
     ?.toLowerCase()
     .replace(/[^a-z0-9\s]/g, "")
     .replace(/\s+/g, "-");
-
-  // 🌐 extract domain for logo
-  const domain = (() => {
-    try {
-      return new URL(ai.website).hostname;
-    } catch {
-      return "";
-    }
-  })();
 
   // 📊 track views + navigate
   const handleClick = () => {
@@ -90,6 +80,7 @@ export default function AICard({ ai }) {
             sx={{
               width: 52,
               height: 52,
+              flexShrink: 0,
               borderRadius: 3,
               background: "linear-gradient(135deg, rgba(31, 41, 55, 0.6) 0%, rgba(17, 24, 39, 0.8) 100%)",
               border: "1px solid rgba(255, 255, 255, 0.08)",
@@ -100,35 +91,7 @@ export default function AICard({ ai }) {
               boxShadow: "0 4px 10px rgba(0, 0, 0, 0.1)"
             }}
           >
-            {!imgError && domain ? (
-              <img
-                src={`https://www.google.com/s2/favicons?sz=128&domain=${domain}`}
-                alt={ai.name}
-                loading="lazy"
-                onError={() => setImgError(true)}
-                style={{
-                  width: "60%",
-                  height: "60%",
-                  objectFit: "contain"
-                }}
-              />
-            ) : ai.iconurl && imgError !== "fallback" ? (
-              <img
-                src={ai.iconurl}
-                alt={ai.name}
-                loading="lazy"
-                onError={() => setImgError("fallback")}
-                style={{
-                  width: "60%",
-                  height: "60%",
-                  objectFit: "contain"
-                }}
-              />
-            ) : (
-              <Typography color="primary.light" fontWeight="800" variant="h6" aria-hidden="true">
-                {ai.name?.charAt(0)}
-              </Typography>
-            )}
+            <ToolIcon tool={ai} />
           </Box>
 
           {/* NAME */}

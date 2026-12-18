@@ -26,6 +26,7 @@ import { Helmet } from "react-helmet-async";
 
 import { getAI } from "../services/api";
 import AICard from "../components/AICard";
+import ToolIcon from "../components/ToolIcon";
 
 export default function Details() {
   const { slug } = useParams();
@@ -74,15 +75,6 @@ export default function Details() {
       return 0;
     }
   })();
-
-  // SAFE DOMAIN
-  const getDomain = (url) => {
-    try {
-      return new URL(url).hostname;
-    } catch {
-      return "";
-    }
-  };
 
   // FETCH AI
   useEffect(() => {
@@ -230,6 +222,7 @@ export default function Details() {
                   sx={{
                     width: 100,
                     height: 100,
+                    flexShrink: 0,
                     borderRadius: 4,
                     background: "linear-gradient(135deg, rgba(31, 41, 55, 0.6) 0%, rgba(17, 24, 39, 0.8) 100%)",
                     display: "flex",
@@ -240,23 +233,7 @@ export default function Details() {
                     boxShadow: "0 4px 15px rgba(0, 0, 0, 0.2)"
                   }}
                 >
-                  {getDomain(ai.website) ? (
-                    <img
-                      src={`https://www.google.com/s2/favicons?sz=128&domain=${getDomain(
-                        ai.website
-                      )}`}
-                      alt={ai.name}
-                      style={{
-                        width: "60%",
-                        height: "60%",
-                        objectFit: "contain"
-                      }}
-                    />
-                  ) : (
-                    <Typography variant="h3" fontWeight="800" sx={{ fontFamily: "Outfit, sans-serif" }}>
-                      {ai.name[0]}
-                    </Typography>
-                  )}
+                  <ToolIcon tool={ai} loading="eager" variant="h3" />
                 </Box>
 
                 {/* INFO */}
