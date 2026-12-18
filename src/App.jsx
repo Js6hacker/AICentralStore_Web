@@ -1,4 +1,4 @@
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { Box, CircularProgress } from "@mui/material";
@@ -7,6 +7,7 @@ import Home from "./pages/Home";
 import Navbar from "./components/Navbar";
 import Footer from "./components/Footer";
 import GlowBackground from "./components/GlowBackground";
+import { API_URL } from "./services/api";
 
 const Blog = lazy(() => import("./pages/Blog"));
 const Details = lazy(() => import("./pages/Details"));
@@ -31,6 +32,13 @@ function PageWrapper({ children }) {
 }
 
 export default function App() {
+  useEffect(() => {
+    fetch(`${API_URL}/api/visit`, { method: "POST", credentials: "omit", keepalive: true })
+      .catch(() => {
+        // Visit alerts should never interrupt browsing.
+      });
+  }, []);
+
   return (
       <BrowserRouter>
         <GlowBackground>
