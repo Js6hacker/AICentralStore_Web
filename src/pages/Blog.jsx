@@ -14,47 +14,35 @@ export default function Blog() {
   const { slug } = useParams();
   const navigate = useNavigate();
 
-  const [blogs, setBlogs] = useState([]);
-  const [blog, setBlog] = useState(undefined);
+  const [blogs, setBlogs] = useState(null);
+  const [loadError, setLoadError] = useState(false);
   const [visibleCount, setVisibleCount] = useState(3);
-  const [search, setSearch] = useState("");
-  const [results, setResults] = useState([]);
+  const blog = blogs?.find((entry) => entry.slug === slug);
 
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [slug]);
 
-  useEffect(() => {
-  if (!search.trim()) {
-    setResults([]);
-    return;
-  }
-
-  const filtered = blogs.filter((b) =>
-    (b.title + " " + b.description)
-      .toLowerCase()
-      .includes(search.toLowerCase())
-  );
-
-  setResults(filtered.slice(0, 6)); // limit suggestions
-}, [search, blogs]);
-
   //  Fetch blogs
   useEffect(() => {
-    fetch("/blogs.json")
-      .then((res) => res.json())
-      .then((data) => {
-        setBlogs(data);
-        const found = data.find((b) => b.slug === slug);
-        setBlog(found || false);
+    const controller = new AbortController();
+    fetch("/blogs.json", { signal: controller.signal })
+      .then((res) => {
+        if (!res.ok) throw new Error("Could not load guides");
+        return res.json();
       })
-      .catch(() => setBlog(false));
-  }, [slug]);
+      .then((data) => {
+        if (!Array.isArray(data)) throw new Error("Invalid guides response");
+        setBlogs(data);
+      })
+      .catch(() => { if (!controller.signal.aborted) setLoadError(true); });
+    return () => controller.abort();
+  }, []);
 
   //  Redirect if not found
   useEffect(() => {
-    if (blog === false) navigate("/", { replace: true });
-  }, [blog, navigate]);
+    if (blogs && !blog) navigate("/", { replace: true });
+  }, [blog, blogs, navigate]);
 
   //  Infinite scroll
   useEffect(() => {
@@ -82,7 +70,7 @@ export default function Blog() {
 
   // Related blogs
   const related = useMemo(() => {
-    return blogs.filter((b) => b.slug !== slug).slice(0, 3);
+    return blogs?.filter((b) => b.slug !== slug).slice(0, 3) ?? [];
   }, [blogs, slug]);
 
   //  AI internal links
@@ -94,15 +82,13 @@ export default function Blog() {
   };
 
   function linkify(text) {
-    let result = text;
-    Object.keys(aiLinks).forEach((tool) => {
-      const regex = new RegExp(`\\b${tool}\\b`, "g");
-      result = result.replace(
-        regex,
-        `<a href="${aiLinks[tool]}" style="color:#818cf8;text-decoration:none;font-weight:500">${tool}</a>`
-      );
-    });
-    return result;
+    return text.split(/\b(ChatGPT|Gemini|Claude|Midjourney)\b/g).map((part, i) =>
+      i % 2 ? (
+        <a key={i} href={aiLinks[part]} style={{ color: "#818cf8", fontWeight: 500 }}>
+          {part}
+        </a>
+      ) : part
+    );
   }
 
   //  Extract FAQs
@@ -129,7 +115,10 @@ export default function Blog() {
     return faqs.slice(0, 5);
   }
 
-  if (blog === undefined) return null;
+  if (loadError) {
+    return <Container sx={{ pt: 14, pb: 8 }}><Typography role="status">This guide is temporarily unavailable.</Typography></Container>;
+  }
+  if (!blog) return null;
 
   return (
     <Container maxWidth="lg" sx={{ pt: 10, pb: 6 }}>
@@ -174,7 +163,7 @@ export default function Blog() {
             overflowX: "hidden"   
           }}>
         {/* MAIN */}
-        <Grid item xs={12} md={8}>
+        <Grid size={{ xs: 12, md: 8 }}>
           {/* Breadcrumb */}
           <Box sx={{ mb: 2, color: "#aaa" }}>
             Home {" > "} Blog {" > "} {blog.title}
@@ -186,7 +175,7 @@ export default function Blog() {
               src={`/blog-images/${blog.slug}.jpg`}
               alt={blog.title}
               onError={(e) => {
-                e.target.src = "/blog-images/default.jpg";
+                e.currentTarget.hidden = true;
               }}
               style={{
                 width: "100%",
@@ -194,7 +183,7 @@ export default function Blog() {
                 maxWidth: "100%",
                 objectFit: "cover",
                 objectPosition: "center",
-                display: "block"
+                verticalAlign: "middle"
               }}
             />
           </Box>
@@ -272,10 +261,7 @@ export default function Blog() {
                 }
 
                 return (
-                  <p
-                    key={i}
-                    dangerouslySetInnerHTML={{ __html: linkify(line) }}
-                  />
+                  <p key={i}>{linkify(line)}</p>
                 );
               })}
           </Box>
@@ -288,7 +274,7 @@ export default function Blog() {
 
             <Grid container spacing={2}>
               {related.map((b) => (
-                <Grid item xs={12} sm={4} key={b.slug}>
+                <Grid size={{ xs: 12, sm: 4 }} key={b.slug}>
                   <Card
                     onClick={() => navigate(`/blog/${b.slug}`)}
                     sx={{ cursor: "pointer",borderRadius: 3, background: "rgba(255,255,255,0.05)" ,transition: "0.3s",
@@ -343,7 +329,7 @@ export default function Blog() {
         </Grid>
 
         {/* TOC */}
-        <Grid item xs={12} md={4}>
+        <Grid size={{ xs: 12, md: 4 }}>
           <Box sx={{ position: "sticky", top: 100 }}>
             <Typography fontWeight="bold" mb={2}>
               Contents

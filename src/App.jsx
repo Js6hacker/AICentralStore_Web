@@ -1,19 +1,21 @@
+import { lazy, Suspense } from "react";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
-import { HelmetProvider } from "react-helmet-async";
-import Blog from "./pages/Blog";
+import { Box, CircularProgress } from "@mui/material";
 
 import Home from "./pages/Home";
-import Details from "./pages/Details";
 import Navbar from "./components/Navbar";
 import Footer from "./components/Footer";
-import About from "./pages/About";
-import PrivacyPolicy from "./pages/Policy";
-import Terms from "./pages/Terms";
-import Contact from "./pages/Contact";
-import SubmitAI from "./pages/SubmitAI";
-import DownloadApp from "./pages/DownloadApp";
 import GlowBackground from "./components/GlowBackground";
+
+const Blog = lazy(() => import("./pages/Blog"));
+const Details = lazy(() => import("./pages/Details"));
+const About = lazy(() => import("./pages/About"));
+const PrivacyPolicy = lazy(() => import("./pages/Policy"));
+const Terms = lazy(() => import("./pages/Terms"));
+const Contact = lazy(() => import("./pages/Contact"));
+const SubmitAI = lazy(() => import("./pages/SubmitAI"));
+const DownloadApp = lazy(() => import("./pages/DownloadApp"));
 
 function PageWrapper({ children }) {
   return (
@@ -32,22 +34,38 @@ export default function App() {
   return (
       <BrowserRouter>
         <GlowBackground>
+          <Box component="a" href="#main-content" sx={{
+            position: "fixed", top: 8, left: 8, zIndex: 1400, px: 2, py: 1,
+            bgcolor: "background.paper", color: "text.primary",
+            transform: "translateY(-150%)",
+            "&:focus": { transform: "none" }
+          }}>
+            Skip to content
+          </Box>
           <Navbar />
 
-          <AnimatePresence mode="wait">
-            <Routes>
-              <Route path="/" element={<PageWrapper><Home /></PageWrapper>} />
-              <Route path="/ai/:slug" element={<PageWrapper><Details /></PageWrapper>} />
-              <Route path="*" element={<Navigate to="/" replace />} />
-              <Route path="/blog/:slug" element={<Blog/>} />
-              <Route path="/about" element={<PageWrapper><About /></PageWrapper>} />
-              <Route path="/privacy-policy" element={<PageWrapper><PrivacyPolicy /></PageWrapper>} />
-              <Route path="/terms" element={<PageWrapper><Terms /></PageWrapper>} />
-              <Route path="/contact" element={<PageWrapper><Contact /></PageWrapper>} />
-              <Route path="/submit-ai" element={<PageWrapper><SubmitAI /></PageWrapper>} />
-              <Route path="/download-app" element={<PageWrapper><DownloadApp /></PageWrapper>} />
-            </Routes>
-          </AnimatePresence>
+          <Box component="main" id="main-content" tabIndex={-1} sx={{ flex: 1 }}>
+            <Suspense fallback={
+              <Box sx={{ pt: 14, pb: 8, textAlign: "center" }}>
+                <CircularProgress aria-label="Loading page" />
+              </Box>
+            }>
+              <AnimatePresence mode="wait">
+                <Routes>
+                  <Route path="/" element={<PageWrapper><Home /></PageWrapper>} />
+                  <Route path="/ai/:slug" element={<PageWrapper><Details /></PageWrapper>} />
+                  <Route path="*" element={<Navigate to="/" replace />} />
+                  <Route path="/blog/:slug" element={<Blog />} />
+                  <Route path="/about" element={<PageWrapper><About /></PageWrapper>} />
+                  <Route path="/privacy-policy" element={<PageWrapper><PrivacyPolicy /></PageWrapper>} />
+                  <Route path="/terms" element={<PageWrapper><Terms /></PageWrapper>} />
+                  <Route path="/contact" element={<PageWrapper><Contact /></PageWrapper>} />
+                  <Route path="/submit-ai" element={<PageWrapper><SubmitAI /></PageWrapper>} />
+                  <Route path="/download-app" element={<PageWrapper><DownloadApp /></PageWrapper>} />
+                </Routes>
+              </AnimatePresence>
+            </Suspense>
+          </Box>
           <Footer />
         </GlowBackground>
       </BrowserRouter>

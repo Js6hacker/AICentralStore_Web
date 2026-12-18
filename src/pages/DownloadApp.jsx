@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import {
   Container,
   Typography,
@@ -11,9 +11,7 @@ import {
   List,
   ListItem,
   ListItemIcon,
-  ListItemText,
-  Tabs,
-  Tab
+  ListItemText
 } from "@mui/material";
 import { Helmet } from "react-helmet-async";
 import AndroidIcon from "@mui/icons-material/Android";
@@ -25,126 +23,93 @@ import OfflineBoltIcon from "@mui/icons-material/OfflineBolt";
 import NotificationsActiveIcon from "@mui/icons-material/NotificationsActive";
 import StarIcon from "@mui/icons-material/Star";
 import { motion } from "framer-motion";
+import { API_URL } from "../services/api";
+
+let checkoutScript;
+
+function loadRazorpay() {
+  if (window.Razorpay) return Promise.resolve();
+
+  checkoutScript ??= new Promise((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = "https://checkout.razorpay.com/v1/checkout.js";
+
+    const timer = setTimeout(fail, 12000);
+    function fail() {
+      clearTimeout(timer);
+      script.remove();
+      reject(new Error("Checkout failed to load. Check your connection and try again."));
+    }
+
+    script.onerror = fail;
+    script.onload = () => {
+      if (!window.Razorpay) return fail();
+      clearTimeout(timer);
+      resolve();
+    };
+    document.head.appendChild(script);
+  }).catch((error) => {
+    checkoutScript = undefined;
+    throw error;
+  });
+  return checkoutScript;
+}
 
 export default function DownloadApp() {
   const [loading, setLoading] = useState(false);
-  const [paid, setPaid] = useState(false);
   const [error, setError] = useState("");
-  const [paymentId, setPaymentId] = useState("");
-
-  // Check if user has already paid in the past & pre-load script
-  useEffect(() => {
-    const verified = localStorage.getItem("apk_payment_verified");
-    const storedPaymentId = localStorage.getItem("apk_payment_id");
-    if (verified === "true") {
-      setPaid(true);
-      if (storedPaymentId) {
-        setPaymentId(storedPaymentId);
-      }
+  const [receipt, setReceipt] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem("apk_receipt"));
+    } catch {
+      return null;
     }
-    loadRazorpay();
-  }, []);
+  });
 
-  // Dynamically load Razorpay checkout script
-  const loadRazorpay = () => {
-    return new Promise((resolve) => {
-      if (window.Razorpay) {
-        resolve(true);
-        return;
-      }
-      const existingScript = document.querySelector('script[src="https://checkout.razorpay.com/v1/checkout.js"]');
-      if (existingScript) {
-        existingScript.onload = () => resolve(true);
-        existingScript.onerror = () => resolve(false);
-        return;
-      }
-      const script = document.createElement("script");
-      script.src = "https://checkout.razorpay.com/v1/checkout.js";
-      script.onload = () => resolve(true);
-      script.onerror = () => resolve(false);
-      document.body.appendChild(script);
+  async function download(proof, endpoint) {
+    const res = await fetch(`${API_URL}/api/payment/${endpoint}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(proof),
+      signal: AbortSignal.timeout(20000)
     });
-  };
-
-  const triggerDownload = (token) => {
-    if (!token) {
-      setError("Download token missing. Please request a new link.");
-      return;
-    }
-    const API_URL = window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1"
-      ? "http://localhost:3000"
-      : import.meta.env.VITE_API_URL;
-
+    if (!res.ok) throw new Error("Payment could not be confirmed. Retry in a minute or contact support before paying again.");
+    const { token } = await res.json();
+    if (typeof token !== "string" || !token) throw new Error("Download authorization is missing. Please retry.");
+    const file = await fetch(`${API_URL}/api/download-app`, {
+      headers: { Authorization: "Bearer " + token },
+      signal: AbortSignal.timeout(90000)
+    });
+    if (!file.ok) throw new Error("Download unavailable. Please retry.");
     const link = document.createElement("a");
-    link.href = `${API_URL}/api/download-app?token=${token}`;
-    link.setAttribute("download", "aicentralstore.apk");
-    document.body.appendChild(link);
+    link.href = URL.createObjectURL(await file.blob());
+    link.download = "aicentralstore.apk";
     link.click();
-    document.body.removeChild(link);
-  };
+    setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+  }
 
-  const handleResetPurchase = () => {
-    localStorage.removeItem("apk_payment_verified");
-    localStorage.removeItem("apk_payment_id");
-    setPaid(false);
-    setPaymentId("");
-    setError("");
-  };
-
-  const handleDownloadAgain = async () => {
+  async function handleDownloadAgain() {
     setLoading(true);
     setError("");
     try {
-      const storedPaymentId = localStorage.getItem("apk_payment_id");
-      if (!storedPaymentId) {
-        throw new Error("No payment record found. Please verify your purchase.");
-      }
-
-      const API_URL = window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1"
-        ? "http://localhost:3000"
-        : import.meta.env.VITE_API_URL;
-
-      const res = await fetch(`${API_URL}/api/payment/token`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ paymentId: storedPaymentId })
-      });
-
-      if (!res.ok) {
-        throw new Error("Failed to verify purchase history.");
-      }
-
-      const data = await res.json();
-      if (data.success && data.token) {
-        triggerDownload(data.token);
-      } else {
-        throw new Error(data.error || "Unable to retrieve download link.");
-      }
+      await download(receipt, "token");
     } catch (err) {
       setError(err.message);
     } finally {
       setLoading(false);
     }
-  };
+  }
 
   const handlePayment = async () => {
     setLoading(true);
     setError("");
 
     try {
-      const loaded = await loadRazorpay();
-      if (!loaded) {
-        throw new Error("Razorpay SDK failed to load. Please verify your connection.");
-      }
-
-      // Check if we are running locally on localhost, default to localhost backend
-      const API_URL = window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1"
-        ? "http://localhost:3000"
-        : import.meta.env.VITE_API_URL;
+      await loadRazorpay();
 
       const res = await fetch(`${API_URL}/api/payment/order`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" }
+        signal: AbortSignal.timeout(20000)
       });
 
       if (!res.ok) {
@@ -156,8 +121,9 @@ export default function DownloadApp() {
         throw new Error(orderData.error || "Order creation failed.");
       }
 
+      let confirmed = false;
       const options = {
-        key: orderData.keyId || import.meta.env.VITE_RAZORPAY_KEY_ID || "rzp_test_SzqENT8z28CQAg",
+        key: orderData.keyId,
         amount: orderData.amount,
         currency: orderData.currency,
         name: "AICentralStore App",
@@ -165,42 +131,31 @@ export default function DownloadApp() {
         image: "/icon.png",
         order_id: orderData.orderId,
         handler: async function (response) {
+          if (confirmed) return;
+          confirmed = true;
           setLoading(true);
+          setError("");
           try {
-            const verifyRes = await fetch(`${API_URL}/api/payment/verify`, {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                razorpay_order_id: response.razorpay_order_id,
-                razorpay_payment_id: response.razorpay_payment_id,
-                razorpay_signature: response.razorpay_signature
-              })
-            });
-
-            if (!verifyRes.ok) {
-              throw new Error("Signature validation failed.");
+            const proof = {
+              razorpay_order_id: response.razorpay_order_id,
+              razorpay_payment_id: response.razorpay_payment_id,
+              razorpay_signature: response.razorpay_signature
+            };
+            setReceipt(proof);
+            try {
+              localStorage.setItem("apk_receipt", JSON.stringify(proof));
+            } catch {
+              setError("Keep your payment confirmation. This browser could not save your receipt.");
             }
-
-            const verifyData = await verifyRes.json();
-            if (verifyData.success) {
-              setPaid(true);
-              setPaymentId(response.razorpay_payment_id);
-              localStorage.setItem("apk_payment_verified", "true");
-              localStorage.setItem("apk_payment_id", response.razorpay_payment_id);
-              triggerDownload(verifyData.token);
-            } else {
-              throw new Error(verifyData.error || "Verification failed.");
-            }
+            await download(proof, "verify");
           } catch (verErr) {
             setError(verErr.message);
           } finally {
             setLoading(false);
           }
         },
-        prefill: {
-          name: "AICentralStore Customer",
-          email: "customer@aicentralstore.com",
-          contact: "9999999999"
+        modal: {
+          ondismiss: () => { if (!confirmed) setLoading(false); }
         },
         theme: {
           color: "#6366f1"
@@ -208,13 +163,12 @@ export default function DownloadApp() {
       };
 
       const rzp = new window.Razorpay(options);
-      rzp.on("payment.failed", function (response) {
-        setError("Payment process cancelled or failed: " + response.error.description);
+      rzp.on("payment.failed", function () {
+        setError("Payment failed. You can retry in checkout or close it.");
       });
       rzp.open();
     } catch (err) {
       setError(err.message);
-    } finally {
       setLoading(false);
     }
   };
@@ -287,7 +241,7 @@ export default function DownloadApp() {
         <Grid container spacing={5} alignItems="stretch">
 
           {/* FEATURES GRID */}
-          <Grid item xs={12} md={7}>
+          <Grid size={{ xs: 12, md: 7 }}>
             <Typography
               variant="h4"
               fontWeight="bold"
@@ -320,7 +274,7 @@ export default function DownloadApp() {
                   desc: "A lightweight, secure wrapper protecting user information with biometric passkey features."
                 }
               ].map((feat, idx) => (
-                <Grid item xs={12} sm={6} key={idx}>
+                <Grid size={{ xs: 12, sm: 6 }} key={idx}>
                   <Paper
                     sx={{
                       p: 3,
@@ -350,7 +304,7 @@ export default function DownloadApp() {
           </Grid>
 
           {/* CHECKOUT CARD */}
-          <Grid item xs={12} md={5}>
+          <Grid size={{ xs: 12, md: 5 }}>
             <motion.div
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
@@ -410,7 +364,7 @@ export default function DownloadApp() {
 
                   <Box sx={{ mb: 4 }}>
                     <Typography variant="h3" fontWeight="bold" component="span">
-                      $1.99
+                      ₹169
                     </Typography>
                     <Typography variant="body2" color="text.secondary" component="span" sx={{ ml: 1 }}>
                       / lifetime
@@ -447,7 +401,7 @@ export default function DownloadApp() {
                     </Alert>
                   )}
 
-                  {!paid ? (
+                  {!receipt ? (
                     <Button
                       variant="contained"
                       fullWidth
@@ -472,8 +426,8 @@ export default function DownloadApp() {
                     </Button>
                   ) : (
                     <Box sx={{ textAlign: "center" }}>
-                      <Alert severity="success" sx={{ mb: 2, borderRadius: 2, textAlign: "left" }}>
-                        Payment Verified Successfully! (Payment ID: {paymentId.substring(0, 12)}...)
+                      <Alert severity="info" sx={{ mb: 2, borderRadius: 2, textAlign: "left" }}>
+                        Receipt found. We’ll verify your payment before downloading.
                       </Alert>
                       <Button
                         variant="contained"
@@ -490,27 +444,7 @@ export default function DownloadApp() {
                           mb: 2
                         }}
                       >
-                        Download APK Again
-                      </Button>
-                      <Button
-                        variant="outlined"
-                        color="inherit"
-                        fullWidth
-                        onClick={handleResetPurchase}
-                        sx={{
-                          py: 1.5,
-                          borderRadius: 3,
-                          borderColor: "rgba(255, 255, 255, 0.15)",
-                          color: "text.secondary",
-                          fontWeight: "bold",
-                          "&:hover": {
-                            borderColor: "rgba(255, 255, 255, 0.3)",
-                            color: "white",
-                            background: "rgba(255, 255, 255, 0.02)"
-                          }
-                        }}
-                      >
-                        Reset & Purchase Again
+                        Verify & Download APK
                       </Button>
                     </Box>
                   )}
@@ -520,7 +454,7 @@ export default function DownloadApp() {
                     color="text.secondary"
                     sx={{ display: "block", textAlign: "center", mt: 2 }}
                   >
-                    Protected by Razorpay 256-bit encryption.
+                    Already paid on another browser or an earlier version? <a href="/contact" style={{ color: "#a5b4fc" }}>Contact support</a> with your payment ID before purchasing again.
                   </Typography>
                 </Box>
               </Paper>

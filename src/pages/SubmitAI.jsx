@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { submitAI } from "../services/api";
+import { submitAI, webUrl } from "../services/api";
 import {
   Container,
   TextField,
@@ -11,13 +11,11 @@ import {
   Alert,
   CircularProgress
 } from "@mui/material";
-import { useNavigate } from "react-router-dom";
 import AICard from "../components/AICard";
 import PreviewIcon from "@mui/icons-material/RemoveRedEye";
 import AddCircleIcon from "@mui/icons-material/AddCircle";
 
 export default function SubmitAI() {
-  const navigate = useNavigate();
   const [form, setForm] = useState({
     name: "",
     category: "",
@@ -48,17 +46,14 @@ export default function SubmitAI() {
     if (!form.description.trim()) return setError("Description is required");
     if (!form.website.trim()) return setError("Website URL is required");
 
-    try {
-      new URL(form.website);
-    } catch {
-      return setError("Enter a valid website URL (e.g. https://chatgpt.com)");
+    if (!webUrl(form.website) || (form.iconurl.trim() && !webUrl(form.iconurl))) {
+      return setError("Use HTTP or HTTPS addresses without embedded credentials.");
     }
 
     try {
       setLoading(true);
-      const res = await submitAI(form);
-      if (res) {
-        setSuccess(true);
+      await submitAI(form);
+      setSuccess(true);
         // Clear form
         setForm({
           name: "",
@@ -67,12 +62,8 @@ export default function SubmitAI() {
           website: "",
           iconurl: ""
         });
-      } else {
-        setError("Something went wrong during submission.");
-      }
     } catch (err) {
-      console.error(err);
-      setError("Failed to submit tool.");
+      setError(err.message || "Failed to submit tool.");
     } finally {
       setLoading(false);
     }
@@ -83,8 +74,8 @@ export default function SubmitAI() {
     name: form.name.trim() || "AI Tool Name",
     category: form.category.trim() || "Category",
     description: form.description.trim() || "Provide a brief description to see it previewed here in real-time.",
-    website: form.website.trim() || "https://example.com",
-    iconurl: form.iconurl.trim()
+    website: webUrl(form.website) || "https://example.com",
+    iconurl: webUrl(form.iconurl) || undefined
   };
 
   return (
@@ -92,7 +83,7 @@ export default function SubmitAI() {
       <Grid container spacing={4} alignItems="stretch">
 
         {/* Left Column: Form */}
-        <Grid item xs={12} md={7}>
+        <Grid size={{ xs: 12, md: 7 }}>
           <Paper
             elevation={0}
             sx={{
@@ -117,7 +108,7 @@ export default function SubmitAI() {
 
             {success && (
               <Alert severity="success" sx={{ mb: 3, borderRadius: 3, fontWeight: 600 }}>
-                Submitted successfully! Your tool will appear on the Home Page directory and will be available for all users to users after approved by admin.
+                Submitted for review. Your tool will appear in the directory after approval.
               </Alert>
             )}
 
@@ -200,7 +191,7 @@ export default function SubmitAI() {
         </Grid>
 
         {/* Right Column: Preview */}
-        <Grid item xs={12} md={5}>
+        <Grid size={{ xs: 12, md: 5 }}>
           <Box
             sx={{
               p: { xs: 3, md: 5 },

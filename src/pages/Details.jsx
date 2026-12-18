@@ -7,7 +7,6 @@ import {
   Box,
   Chip,
   Grid,
-  IconButton,
   Skeleton,
   Accordion,
   AccordionSummary,
@@ -32,32 +31,32 @@ export default function Details() {
   const { slug } = useParams();
   const navigate = useNavigate();
 
-  const [ai, setAI] = useState(undefined);
-  const [similar, setSimilar] = useState([]);
-  const [bookmarked, setBookmarked] = useState(false);
-  const [copied, setCopied] = useState(false);
-
-  useEffect(() => {
-    if (!ai || ai === false) return;
+  const [result, setResult] = useState(null);
+  const [attempt, setAttempt] = useState(0);
+  const [bookmarks, setBookmarks] = useState(() => {
     try {
-      const bookmarks = JSON.parse(localStorage.getItem("bookmarks") || "[]");
-      setBookmarked(bookmarks.includes(ai.name));
-    } catch {}
-  }, [ai]);
+      const stored = JSON.parse(localStorage.getItem("bookmarks") || "[]");
+      return Array.isArray(stored) ? stored : [];
+    } catch {
+      return [];
+    }
+  });
+  const [copied, setCopied] = useState(false);
+  const current = result?.slug === slug && result.attempt === attempt ? result : null;
+  const ai = current?.ai;
+  const similar = current?.similar ?? [];
+  const bookmarked = bookmarks.includes(ai?.name);
 
   const toggleBookmark = () => {
+    const nextBookmarks = bookmarked
+      ? bookmarks.filter((name) => name !== ai.name)
+      : [...bookmarks, ai.name];
+    setBookmarks(nextBookmarks);
     try {
-      const bookmarks = JSON.parse(localStorage.getItem("bookmarks") || "[]");
-      let nextBookmarks;
-      if (bookmarks.includes(ai.name)) {
-        nextBookmarks = bookmarks.filter((b) => b !== ai.name);
-        setBookmarked(false);
-      } else {
-        nextBookmarks = [...bookmarks, ai.name];
-        setBookmarked(true);
-      }
       localStorage.setItem("bookmarks", JSON.stringify(nextBookmarks));
-    } catch {}
+    } catch {
+      // Keep the bookmark for this visit when local storage is unavailable.
+    }
   };
 
   const handleShare = () => {
@@ -87,9 +86,9 @@ export default function Details() {
 
   // FETCH AI
   useEffect(() => {
-    setAI(undefined);
-
+    let active = true;
     getAI().then((data) => {
+      if (!active) return;
       const found = data.find(
         (a) =>
           a.name
@@ -98,9 +97,15 @@ export default function Details() {
             .replace(/\s+/g, "-") === slug
       );
 
-      setAI(found || false);
+      const similarTools = found ? data
+        .filter((item) => item.category === found.category && item.name !== found.name)
+        .slice(0, 4) : [];
+      setResult({ slug, attempt, ai: found || false, similar: similarTools });
+    }).catch(() => {
+      if (active) setResult({ slug, attempt, error: true });
     });
-  }, [slug]);
+    return () => { active = false; };
+  }, [slug, attempt]);
 
   // REDIRECT IF NOT FOUND
   useEffect(() => {
@@ -109,30 +114,22 @@ export default function Details() {
     }
   }, [ai, navigate]);
 
-  // SIMILAR TOOLS
-  useEffect(() => {
-    if (!ai || ai === false) return;
-
-    getAI().then((data) => {
-      const filtered = data
-        .filter(
-          (item) =>
-            item.category === ai.category &&
-            item.name !== ai.name
-        )
-        .slice(0, 4);
-
-      setSimilar(filtered);
-    });
-  }, [ai]);
-
   // SCROLL TOP
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [slug]);
 
   // LOADING
-  if (ai === undefined) {
+  if (current?.error) {
+    return (
+      <Container sx={{ pt: 14, pb: 8 }}>
+        <Typography role="status">This tool is temporarily unavailable.</Typography>
+        <Button onClick={() => setAttempt(attempt + 1)}>Retry</Button>
+      </Container>
+    );
+  }
+
+  if (!current) {
     return (
       <Box sx={{ p: 5 }}>
         <Skeleton width={200} height={50} />
@@ -207,7 +204,7 @@ export default function Details() {
 
         <Grid container spacing={4}>
           {/* LEFT CONTENT */}
-          <Grid item xs={12} md={8}>
+          <Grid size={{ xs: 12, md: 8 }}>
             {/* HERO CARD */}
             <Box
               sx={{
@@ -320,7 +317,7 @@ export default function Details() {
                   COMMUNITY EVALUATION
                 </Typography>
                 <Grid container spacing={3}>
-                  <Grid item xs={6} sm={4}>
+                  <Grid size={{ xs: 6, sm: 4 }}>
                     <Typography variant="h5" fontWeight="800" sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
                       4.8 <StarIcon sx={{ color: "#f59e0b", fontSize: "20px" }} />
                     </Typography>
@@ -328,7 +325,7 @@ export default function Details() {
                       Community Score
                     </Typography>
                   </Grid>
-                  <Grid item xs={6} sm={4}>
+                  <Grid size={{ xs: 6, sm: 4 }}>
                     <Typography variant="h5" fontWeight="800">
                       98%
                     </Typography>
@@ -336,7 +333,7 @@ export default function Details() {
                       Popularity Rating
                     </Typography>
                   </Grid>
-                  <Grid item xs={12} sm={4}>
+                  <Grid size={{ xs: 12, sm: 4 }}>
                     <Typography variant="h5" fontWeight="800">
                       Fast
                     </Typography>
@@ -368,9 +365,7 @@ export default function Details() {
                     "Beginner Friendly Interface"
                   ].map((feature) => (
                     <Grid
-                      item
-                      xs={12}
-                      sm={6}
+                      size={{ xs: 12, sm: 6 }}
                       key={feature}
                     >
                       <Box
@@ -477,7 +472,7 @@ export default function Details() {
           </Grid>
 
           {/* RIGHT SIDEBAR */}
-          <Grid item xs={12} md={4}>
+          <Grid size={{ xs: 12, md: 4 }}>
             <Box
               sx={{
                 position: "sticky",
@@ -661,10 +656,7 @@ export default function Details() {
             <Grid container spacing={3}>
               {similar.map((item, i) => (
                 <Grid
-                  item
-                  xs={12}
-                  sm={6}
-                  md={3}
+                  size={{ xs: 12, sm: 6, md: 3 }}
                   key={i}
                 >
                   <AICard ai={item} />

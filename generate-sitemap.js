@@ -15,10 +15,13 @@ function buildUrl(loc, priority = "0.8") {
 async function generate() {
   // AI TOOLS
   const res = await fetch(
-    "https://ai-central-store.vercel.app/ai"
+    "https://ai-central-store.vercel.app/ai",
+    { signal: AbortSignal.timeout(10000) }
   );
 
+  if (!res.ok) throw new Error(`Directory returned HTTP ${res.status}`);
   const aiData = await res.json();
+  if (!Array.isArray(aiData) || !aiData.length) throw new Error("Directory did not return any tools");
 
   const aiUrls = aiData.map((ai) => {
     const slug = ai.name
@@ -103,4 +106,7 @@ ${[
   );
 }
 
-generate();
+generate().catch((error) => {
+  if (!fs.existsSync("./public/sitemap.xml")) throw error;
+  console.warn(`Keeping the existing sitemap because refresh failed (${error.message}).`);
+});

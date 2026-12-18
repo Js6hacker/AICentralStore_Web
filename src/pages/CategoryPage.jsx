@@ -9,7 +9,7 @@ export default function CategoryPage() {
   const [data, setData] = useState([]);
 
   useEffect(() => {
-    getAI().then(setData);
+    getAI().then(setData).catch(() => setData([]));
   }, []);
 
   const filtered = data.filter(

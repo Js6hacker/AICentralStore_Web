@@ -85,7 +85,7 @@ export default function About() {
               subtitle: "Blog Guides"
             }
           ].map((item) => (
-            <Grid item xs={12} md={4} key={item.title}>
+            <Grid size={{ xs: 12, md: 4 }} key={item.title}>
               <Paper
                 sx={{
                   p: 4,
@@ -120,7 +120,7 @@ export default function About() {
           </Typography>
 
           <Grid container spacing={4}>
-            <Grid item xs={12} md={4}>
+            <Grid size={{ xs: 12, md: 4 }}>
               <Paper
                 sx={{
                   p: 4,
@@ -144,7 +144,7 @@ export default function About() {
               </Paper>
             </Grid>
 
-            <Grid item xs={12} md={4}>
+            <Grid size={{ xs: 12, md: 4 }}>
               <Paper
                 sx={{
                   p: 4,
@@ -168,7 +168,7 @@ export default function About() {
               </Paper>
             </Grid>
 
-            <Grid item xs={12} md={4}>
+            <Grid size={{ xs: 12, md: 4 }}>
               <Paper
                 sx={{
                   p: 4,

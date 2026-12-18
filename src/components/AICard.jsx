@@ -37,7 +37,9 @@ export default function AICard({ ai }) {
       const views = JSON.parse(localStorage.getItem("views") || "{}");
       views[ai.name] = (views[ai.name] || 0) + 1;
       localStorage.setItem("views", JSON.stringify(views));
-    } catch {}
+    } catch {
+      // Local view tracking is optional.
+    }
 
     navigate(`/ai/${slug}`, { state: ai });
   };
@@ -102,6 +104,7 @@ export default function AICard({ ai }) {
               <img
                 src={`https://www.google.com/s2/favicons?sz=128&domain=${domain}`}
                 alt={ai.name}
+                loading="lazy"
                 onError={() => setImgError(true)}
                 style={{
                   width: "60%",
@@ -109,8 +112,20 @@ export default function AICard({ ai }) {
                   objectFit: "contain"
                 }}
               />
+            ) : ai.iconurl && imgError !== "fallback" ? (
+              <img
+                src={ai.iconurl}
+                alt={ai.name}
+                loading="lazy"
+                onError={() => setImgError("fallback")}
+                style={{
+                  width: "60%",
+                  height: "60%",
+                  objectFit: "contain"
+                }}
+              />
             ) : (
-              <Typography color="primary.light" fontWeight="800" variant="h5" sx={{ fontFamily: "Outfit, sans-serif" }}>
+              <Typography color="primary.light" fontWeight="800" variant="h6" aria-hidden="true">
                 {ai.name?.charAt(0)}
               </Typography>
             )}

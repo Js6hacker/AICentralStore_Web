@@ -1,6 +1,6 @@
 import { AppBar, Toolbar, Typography, Box, IconButton, Drawer, List, ListItem, ListItemButton, ListItemText, Divider } from "@mui/material";
 import { useState, useEffect } from "react";
-import { useNavigate, useLocation } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { getAI } from "../services/api";
 import SearchIcon from "@mui/icons-material/Search";
 import MenuIcon from "@mui/icons-material/Menu";
@@ -10,20 +10,14 @@ export default function Navbar() {
   const [search, setSearch] = useState("");
   const [blogs, setBlogs] = useState([]);
   const [tools, setTools] = useState([]);
-  const [results, setResults] = useState([]);
+  const [searchOpen, setSearchOpen] = useState(false);
   const [showSearch, setShowSearch] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
 
-  const navigate = useNavigate();
   const location = useLocation();
 
   const handleDrawerToggle = () => {
     setMobileOpen(!mobileOpen);
-  };
-
-  const handleNavClick = (path) => {
-    navigate(path);
-    setMobileOpen(false);
   };
 
   //  Fetch data
@@ -36,15 +30,9 @@ export default function Navbar() {
     getAI().then(setTools).catch(() => setTools([]));
   }, []);
 
-  //  Search logic
-  useEffect(() => {
-    if (!search.trim()) {
-      setResults([]);
-      return;
-    }
-
-    const query = search.toLowerCase();
-
+  const results = (() => {
+    const query = search.trim().toLowerCase();
+    if (!query || !searchOpen) return [];
     const blogResults = blogs
       .filter((b) =>
         (b.title + " " + b.description).toLowerCase().includes(query)
@@ -70,12 +58,23 @@ export default function Navbar() {
           .replace(/\s+/g, "-")
       }));
 
-    setResults([...blogResults, ...toolResults].slice(0, 8));
-  }, [search, blogs, tools]);
+    return [...blogResults, ...toolResults].slice(0, 8);
+  })();
+
+  function updateSearch(event) {
+    setSearch(event.target.value);
+    setSearchOpen(true);
+  }
+
+  function closeSearch() {
+    setSearch("");
+    setSearchOpen(false);
+    setShowSearch(false);
+  }
 
   //  Close dropdown on outside click
   useEffect(() => {
-    const handleClick = () => setResults([]);
+    const handleClick = () => setSearchOpen(false);
     window.addEventListener("click", handleClick);
     return () => window.removeEventListener("click", handleClick);
   }, []);
@@ -94,10 +93,10 @@ export default function Navbar() {
       <Toolbar sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 2 }}>
         
         {/* LOGO */}
-        <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, flexShrink: 0, cursor: "pointer" }} onClick={() => navigate("/")}>
+        <Box component={Link} to="/" sx={{ display: "flex", alignItems: "center", gap: 1.5, flexShrink: 0, textDecoration: "none" }}>
           <img
             src="/icon.png"
-            alt="logo"
+            alt=""
             width="32"
             height="32"
             style={{ borderRadius: "8px", boxShadow: "0 0 15px rgba(99, 102, 241, 0.4)" }}
@@ -109,6 +108,8 @@ export default function Navbar() {
 
         {/* DESKTOP NAV LINKS */}
         <Box
+          component="nav"
+          aria-label="Main navigation"
           sx={{
             display: { xs: "none", md: "flex" },
             alignItems: "center",
@@ -128,8 +129,11 @@ export default function Navbar() {
             return (
               <Typography
                 key={item.path}
-                onClick={() => navigate(item.path)}
+                component={Link}
+                to={item.path}
+                aria-current={isActive ? "page" : undefined}
                 sx={{
+                  textDecoration: "none",
                   fontSize: "14px",
                   fontWeight: 600,
                   fontFamily: "'Outfit', sans-serif",
@@ -163,6 +167,8 @@ export default function Navbar() {
 
         {/* DESKTOP SEARCH */}
         <Box
+          role="search"
+          aria-label="Site search"
           sx={{
             display: { xs: "none", md: "block" },
             position: "relative",
@@ -177,10 +183,13 @@ export default function Navbar() {
           }
           }}
           onClick={(e) => e.stopPropagation()}
+          onKeyDown={(e) => { if (e.key === "Escape") setSearchOpen(false); }}
         >
           <input
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={updateSearch}
+            onFocus={() => setSearchOpen(true)}
+            aria-label="Search tools and guides"
             placeholder="Search AI tools or guides..."
             style={{
               width: "100%",
@@ -223,17 +232,18 @@ export default function Navbar() {
               {results.map((r, i) => (
                 <Box
                   key={i}
+                  component={Link}
+                  to={`/${r.type === "blog" ? "blog" : "ai"}/${r.slug}`}
                   sx={{
+                    display: "block",
+                    color: "inherit",
+                    textDecoration: "none",
                     p: 2,
                     cursor: "pointer",
                     borderBottom: "1px solid rgba(255,255,255,0.05)",
                     "&:hover": { background: "rgba(255,255,255,0.05)" }
                   }}
-                  onClick={() => {
-                    if (r.type === "blog") navigate(`/blog/${r.slug}`);
-                    else navigate(`/ai/${r.slug}`);
-                    setSearch("");
-                  }}
+                  onClick={closeSearch}
                 >
                   <Typography fontWeight="bold" fontSize={13}>
                     {r.title}
@@ -250,10 +260,13 @@ export default function Navbar() {
 
         {/* MOBILE SEARCH ICON & HAMBURGER MENU */}
         <Box sx={{ display: { xs: "flex", md: "none" }, alignItems: "center", gap: 1, ml: "auto" }}>
-          <IconButton onClick={() => setShowSearch(!showSearch)}>
+          <IconButton aria-label="Toggle site search" aria-expanded={showSearch} onClick={() => {
+            setShowSearch(!showSearch);
+            setSearchOpen(!showSearch);
+          }}>
             <SearchIcon sx={{ color: "#aaa", "&:hover": { color: "#fff" } }} />
           </IconButton>
-          <IconButton onClick={handleDrawerToggle}>
+          <IconButton aria-label="Open navigation" aria-expanded={mobileOpen} onClick={handleDrawerToggle}>
             <MenuIcon sx={{ color: "#aaa", "&:hover": { color: "#fff" } }} />
           </IconButton>
         </Box>
@@ -261,7 +274,10 @@ export default function Navbar() {
         {/* MOBILE SEARCH PANEL */}
         {showSearch && (
           <Box
+            role="search"
+            aria-label="Site search"
             sx={{
+              display: { xs: "block", md: "none" },
               position: "absolute",
               top: "64px",
               left: 0,
@@ -271,10 +287,13 @@ export default function Navbar() {
               zIndex: 999
             }}
             onClick={(e) => e.stopPropagation()}
+            onKeyDown={(e) => { if (e.key === "Escape") setShowSearch(false); }}
           >
             <input
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={updateSearch}
+              onFocus={() => setSearchOpen(true)}
+              aria-label="Search tools and guides"
               placeholder="Search..."
               style={{
                 width: "100%",
@@ -305,18 +324,17 @@ export default function Navbar() {
                 {results.map((r, i) => (
                   <Box
                     key={i}
+                    component={Link}
+                    to={`/${r.type === "blog" ? "blog" : "ai"}/${r.slug}`}
                     sx={{
+                      display: "block",
+                      color: "inherit",
+                      textDecoration: "none",
                       p: 2,
                       cursor: "pointer",
                       borderBottom: "1px solid rgba(255,255,255,0.05)"
                     }}
-                    onClick={() => {
-                      if (r.type === "blog") navigate(`/blog/${r.slug}`);
-                      else navigate(`/ai/${r.slug}`);
-
-                      setSearch("");
-                      setShowSearch(false);
-                    }}
+                    onClick={closeSearch}
                   >
                     <Typography fontWeight="bold" fontSize={13}>
                       {r.title}
@@ -357,10 +375,10 @@ export default function Navbar() {
       >
         {/* Drawer Header */}
         <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-          <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, cursor: "pointer" }} onClick={() => handleNavClick("/")}>
+          <Box component={Link} to="/" sx={{ display: "flex", alignItems: "center", gap: 1.5, textDecoration: "none" }} onClick={() => setMobileOpen(false)}>
             <img
               src="/icon.png"
-              alt="logo"
+              alt=""
               width="28"
               height="28"
               style={{ borderRadius: "8px", boxShadow: "0 0 15px rgba(99, 102, 241, 0.4)" }}
@@ -369,7 +387,7 @@ export default function Navbar() {
               AICentralStore
             </Typography>
           </Box>
-          <IconButton onClick={handleDrawerToggle} sx={{ color: "#aaa", "&:hover": { color: "#fff" } }}>
+          <IconButton aria-label="Close navigation" onClick={handleDrawerToggle} sx={{ color: "#aaa", "&:hover": { color: "#fff" } }}>
             <CloseIcon />
           </IconButton>
         </Box>
@@ -389,7 +407,10 @@ export default function Navbar() {
             return (
               <ListItem key={item.path} disablePadding>
                 <ListItemButton
-                  onClick={() => handleNavClick(item.path)}
+                  component={Link}
+                  to={item.path}
+                  aria-current={isActive ? "page" : undefined}
+                  onClick={() => setMobileOpen(false)}
                   sx={{
                     borderRadius: "12px",
                     py: 1.5,

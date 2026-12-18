@@ -4,7 +4,9 @@ export default function AdBanner() {
   useEffect(() => {
     try {
       (window.adsbygoogle = window.adsbygoogle || []).push({});
-    } catch {}
+    } catch {
+      // Ad blockers and unavailable ad scripts can prevent loading.
+    }
   }, []);
 
   return (
