@@ -1,4 +1,4 @@
-import { useParams, useNavigate } from "react-router-dom";
+import { Link, useParams, useNavigate } from "react-router-dom";
 import { useEffect, useMemo, useState } from "react";
 import {
   Container,
@@ -9,6 +9,8 @@ import {
   CardContent
 } from "@mui/material";
 import { Helmet } from "react-helmet-async";
+
+const siteUrl = "https://www.aicentralstore.com/";
 
 export default function Blog() {
   const { slug } = useParams();
@@ -137,21 +139,18 @@ export default function Blog() {
           })}
         </script>
 
-        
-
         {/* Breadcrumb Schema */}
         <script type="application/ld+json">
           {JSON.stringify({
             "@context": "https://schema.org",
             "@type": "BreadcrumbList",
             itemListElement: [
-              { "@type": "ListItem", position: 1, name: "Home", item: "/" },
-              { "@type": "ListItem", position: 2, name: "Blog", item: "/blog" },
+              { "@type": "ListItem", position: 1, name: "Home", item: siteUrl },
               {
                 "@type": "ListItem",
-                position: 3,
+                position: 2,
                 name: blog.title,
-                item: `/blog/${slug}`
+                item: new URL(`blog/${encodeURIComponent(blog.slug)}`, siteUrl).href
               }
             ]
           })}
@@ -165,8 +164,10 @@ export default function Blog() {
         {/* MAIN */}
         <Grid size={{ xs: 12, md: 8 }}>
           {/* Breadcrumb */}
-          <Box sx={{ mb: 2, color: "#aaa" }}>
-            Home {" > "} Blog {" > "} {blog.title}
+          <Box component="nav" aria-label="Breadcrumb" sx={{ mb: 2, color: "#aaa" }}>
+            <Link to="/" style={{ color: "inherit" }}>Home</Link>
+            <span aria-hidden="true"> {" > "} </span>
+            <span aria-current="page">{blog.title}</span>
           </Box>
 
           {/* HERO IMAGE */}
